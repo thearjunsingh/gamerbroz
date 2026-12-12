@@ -116,6 +116,23 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
 .minibar{height:4px;background:var(--panel2);border-radius:9px;margin-top:6px;overflow:hidden}
 .minibar i{display:block;height:100%;background:var(--accent)}
 
+.insights{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.ins{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.ins.wide{margin-bottom:14px}
+.ins .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.ins .v{font-weight:800;font-size:16px;margin-top:2px;line-height:1.2}
+.ins .s{font-size:12px;color:var(--muted);margin-top:3px}
+.favs{display:grid;gap:3px;margin-top:4px;font-size:13px}
+.dim{color:var(--muted)}
+.tag.ok{color:var(--accent);border-color:rgba(124,242,154,.35)} .tag.warn{color:var(--warn);border-color:rgba(255,180,84,.4)}
+.row .t small .tag{font-size:10px;padding:0 6px;margin-left:2px}
+.row .t small.who{font-size:11px;opacity:.8}
+.stepper{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 6px 3px 12px;color:var(--muted);font-size:14px}
+.stepper button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);padding:0}
+.stepper b{color:var(--text);min-width:18px;text-align:center}
+.how{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;color:#c9d3df}
+.how summary{cursor:pointer;color:var(--text);font-weight:600}
+.how p{margin:8px 0}
 /* devices */
 .dev{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dev label{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--muted);display:block}
@@ -156,7 +173,7 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
     <div class="tabs">
       <button class="tab on" data-tab="rate">Rate</button>
       <button class="tab" data-tab="list">My votes</button>
-      <button class="tab" data-tab="results">Results</button>
+      <button class="tab" data-tab="results">Group</button>
       <button class="tab" data-tab="devices">Devices</button>
     </div>
     <div id="tab-rate"></div>
@@ -489,22 +506,107 @@ function renderList(){
   document.querySelectorAll('.row').forEach(b => b.onclick = () => { idx = +b.dataset.i; setTab('rate'); scrollTo(0,0); });
 }
 
-/* ---------- RESULTS ---------- */
+/* ---------- GROUP CONSENSUS ---------- */
+let grpSort = 'weighted', grpSize = null, grpDeck = false, grpCross = false;
+const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
+const sdev = a => { if (a.length<2) return 0; const m=mean(a); return Math.sqrt(mean(a.map(x=>(x-m)**2))); };
+const SHRINK = 1.5;   // "phantom" average votes added to each game, so 1–2 votes can't top the list
+
+function analyze(){
+  const voters = data.people.filter(p => data.games.some(g => g.scores[p]!==undefined));
+  const allScores = data.games.flatMap(g => Object.values(g.scores));
+  const gm = allScores.length ? mean(allScores) : 5, gsd = Math.max(1, sdev(allScores));
+  const ps = {};
+  voters.forEach(p => { const v = data.games.map(g=>g.scores[p]).filter(x=>x!==undefined);
+    ps[p] = { m: mean(v), sd: Math.max(1, sdev(v)), n: v.length }; });
+  // put each person's score on a common scale: how far above/below THEIR OWN average it is
+  const norm = (p, s) => ps[p].n < 5 ? s : Math.min(10, Math.max(0, gm + (s - ps[p].m) / ps[p].sd * gsd));
+  const rows = data.games.map((g,i) => {
+    const vs = voters.filter(p => g.scores[p]!==undefined), raw = vs.map(p=>g.scores[p]);
+    const nz = vs.map(p => norm(p, g.scores[p]));
+    const n = vs.length, sum = raw.reduce((a,b)=>a+b,0);
+    const weighted = (nz.reduce((a,b)=>a+b,0) + SHRINK*gm) / (n + SHRINK);
+    const spread = sdev(raw);
+    const fans = vs.filter(p => g.scores[p] >= 8), haters = vs.filter(p => g.scores[p] <= 3);
+    return { g, i, n, sum, avg: n ? sum/n : 0, weighted, spread, fans, haters };
+  });
+  // taste twins: correlation between every pair of voters
+  const pairs = [];
+  for (let x=0;x<voters.length;x++) for (let y=x+1;y<voters.length;y++){
+    const A=voters[x], B=voters[y], both = data.games.filter(g=>g.scores[A]!==undefined && g.scores[B]!==undefined);
+    if (both.length < 6) continue;
+    const a = both.map(g=>g.scores[A]), b = both.map(g=>g.scores[B]), ma=mean(a), mb=mean(b);
+    const cov = mean(a.map((v,k)=>(v-ma)*(b[k]-mb))), d = sdev(a)*sdev(b);
+    if (d) pairs.push({A,B,r:cov/d,n:both.length});
+  }
+  pairs.sort((p,q)=>q.r-p.r);
+  return { voters, rows, pairs, ps, gm };
+}
+const agreeTag = r => r.n < 2 ? '' : r.spread <= 1.5 ? '<span class="tag ok">Agreed</span>' : r.spread >= 3 ? '<span class="tag warn">Divisive</span>' : '';
+
 function renderResults(){
-  const groups = ['all','4','5','6','8','10+'];
-  let games = data.games.filter(g => resFilter==='all' || groupOf(g)===resFilter);
-  games = games.map(g => ({g, t: total(g), n: Object.keys(g.scores).length}))
-               .sort((a,b) => b.t-a.t || (b.n?b.t/b.n:0)-(a.n?a.t/a.n:0));
-  const max = Math.max(1, ...games.map(x=>x.t));
-  const raters = data.people.filter(p => data.games.some(g=>g.scores[p]!==undefined));
-  $('#tab-results').innerHTML = `
-    <p class="sub" style="margin-bottom:10px">Ranked by total score (same as the Sum column). ${raters.length} of ${data.people.length} people have voted: ${raters.map(fullName).map(esc).join(', ')||'nobody yet'}.</p>
-    <div class="filters">${groups.map(k=>`<button class="tab ${resFilter===k?'on':''}" data-f="${k}">${k==='all'?'All':k==='10+'?'10+':'≤'+k}${k==='all'?'':' players'}</button>`).join('')}</div>
-    ${games.map((x,i)=>`<div class="res"><div class="rank">${i+1}</div>
-      <div class="t"><b>${esc(x.g.title)}</b><small>${data.people.filter(p=>x.g.scores[p]!==undefined).map(p=>`${esc(fullName(p))} ${x.g.scores[p]}`).join(' · ')||'No votes yet'}</small>
-      <div class="minibar"><i style="width:${x.t/max*100}%"></i></div></div>
-      <div class="tot"><b>${x.t}</b><small>${x.n?('avg '+(x.t/x.n).toFixed(1)):''}</small></div></div>`).join('')}`;
-  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { resFilter = b.dataset.f; renderResults(); });
+  const A = analyze(), N = data.people.length;
+  const waiting = data.people.filter(p => !A.voters.includes(p));
+  const deckOK = g => /low|medium/i.test(g.gpu||'');
+  const crossOK = g => /^yes/i.test(g.crossplay||'');
+  if (grpSize === null) grpSize = Math.max(2, A.voters.length || 2);
+  let rows = A.rows.filter(r => (+r.g.players||99) >= grpSize && (!grpDeck || deckOK(r.g)) && (!grpCross || crossOK(r.g)));
+  const key = grpSort==='weighted' ? (r=>r.weighted) : grpSort==='total' ? (r=>r.sum) : (r=>r.spread);
+  rows.sort((a,b)=> key(b)-key(a) || b.n-a.n || a.g.title.localeCompare(b.g.title));
+  const voted = A.rows.filter(r=>r.n>0);
+  const top = [...voted].sort((a,b)=>b.weighted-a.weighted)[0];
+  const divisive = [...voted].filter(r=>r.n>=2).sort((a,b)=>b.spread-a.spread)[0];
+  const safe = [...voted].filter(r=>r.n>=2 && r!==top).sort((a,b)=> (Math.min(...Object.values(b.g.scores))) - (Math.min(...Object.values(a.g.scores))) || b.avg-a.avg)[0];
+  const twin = A.pairs[0], opp = A.pairs.length>1 ? A.pairs[A.pairs.length-1] : null;
+  const card = (k,v,sub) => `<div class="ins"><div class="k">${k}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:''}</div>`;
+
+  let html = `<p class="sub" style="margin-bottom:12px">${A.voters.length} of ${N} have voted${waiting.length?` · waiting on ${waiting.map(fullName).map(esc).join(', ')}`:''}.</p>`;
+  if (voted.length){
+    html += `<div class="insights">
+      ${top ? card('Group pick', esc(top.g.title), `${top.weighted.toFixed(1)} group score · ${top.n} vote${top.n>1?'s':''}`) : ''}
+      ${safe ? card('Safest bet', esc(safe.g.title), `Nobody scored it below ${Math.min(...Object.values(safe.g.scores))}`) : ''}
+      ${divisive && divisive.spread>=2 ? card('Most divisive', esc(divisive.g.title), divisive.fans.length&&divisive.haters.length ? `${divisive.fans.map(fullName).map(esc).join(', ')} ${divisive.fans.length>1?'love':'loves'} it · ${divisive.haters.map(fullName).map(esc).join(', ')} ${divisive.haters.length>1?"don't":"doesn't"}` : `Scores spread ±${divisive.spread.toFixed(1)}`) : ''}
+      ${twin ? card('Taste twins', `${esc(fullName(twin.A))} &amp; ${esc(fullName(twin.B))}`, `${Math.round(twin.r*100)}% match on ${twin.n} games`+(opp&&opp.r<0.3?` · least alike: ${esc(fullName(opp.A))} &amp; ${esc(fullName(opp.B))}`:'')) : ''}
+    </div>`;
+    html += `<div class="ins wide"><div class="k">Everyone's #1</div><div class="favs">${A.voters.map(p=>{
+      const best = Math.max(...data.games.map(g=>g.scores[p]??-1));
+      const picks = data.games.filter(g=>g.scores[p]===best).map(g=>g.title);
+      return `<div><b>${esc(fullName(p))}</b> ${esc(picks.slice(0,2).join(', '))}${picks.length>2?` +${picks.length-2}`:''} <span class="dim">(${best})</span></div>`;}).join('')}</div></div>`;
+  }
+  html += `
+    <div class="controls">
+      <div class="filters">
+        <button class="tab ${grpSort==='weighted'?'on':''}" data-gs="weighted">Group score</button>
+        <button class="tab ${grpSort==='total'?'on':''}" data-gs="total">Raw total</button>
+        <button class="tab ${grpSort==='spread'?'on':''}" data-gs="spread">Most divisive</button>
+      </div>
+      <div class="filters">
+        <span class="stepper">Playing: <button data-sz="-1">−</button><b>${grpSize}</b><button data-sz="1">+</button></span>
+        <button class="tab ${grpDeck?'on':''}" data-tg="deck">Deck-friendly</button>
+        <button class="tab ${grpCross?'on':''}" data-tg="cross">Cross-play</button>
+      </div>
+    </div>
+    <div class="grp">${rows.length} game${rows.length===1?'':'s'} fit ${grpSize} players${grpDeck?' · Deck-friendly':''}${grpCross?' · cross-play':''}</div>`;
+  let rank=0, prev=null;
+  rows.forEach((r,k) => {
+    const v = grpSort==='total' ? r.sum : key(r).toFixed(1); if (v!==prev){ rank=k+1; prev=v; }
+    const chip = grpSort==='total' ? r.sum : grpSort==='spread' ? '±'+r.spread.toFixed(1) : r.weighted.toFixed(1);
+    const col = grpSort==='spread' ? 'var(--panel2)' : scoreColor(grpSort==='total' ? r.avg : r.weighted);
+    html += `<button class="row" data-i="${r.i}"><div class="rank">${r.n?rank:'–'}</div><div class="thumb">${heroImg(r.g)}</div>
+      <div class="t"><b>${esc(r.g.title)}</b>
+        <small>${r.n ? `Avg ${r.avg.toFixed(1)} · ${r.n} vote${r.n>1?'s':''}` : 'No votes yet'} ${agreeTag(r)}</small>
+        <small class="who">${A.voters.filter(p=>r.g.scores[p]!==undefined).map(p=>`${esc(fullName(p))} ${r.g.scores[p]}`).join(' · ')}</small></div>
+      <div class="sc ${r.n?'has':''}" style="${r.n?`background:${col};${grpSort==='spread'?'color:var(--text)':''}`:''}">${r.n?chip:'–'}</div></button>`;
+  });
+  html += `<details class="how"><summary>How the group score works</summary>
+    <p><b>Evens out tough and easy graders.</b> Each person's scores are measured against their own average, so someone who gives everything 8+ counts the same as someone who rarely goes above 6. (People with fewer than 5 votes use their raw scores.)</p>
+    <p><b>Needs more than one vote to win.</b> Each game starts with ${SHRINK} "average" votes (${A.gm.toFixed(1)}), so a single 10 can't beat a game several people rated 9. The more votes a game has, the less this matters.</p>
+    <p><b>Raw total</b> matches the sheet's Sum column. <b>Divisive</b> means the scores are spread far apart (standard deviation ≥ 3). <b>Agreed</b> means it's 1.5 or less. <b>Deck-friendly</b> means GPU strain is Low or Medium.</p></details>`;
+  $('#tab-results').innerHTML = html;
+  document.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{grpSort=b.dataset.gs; renderResults();});
+  document.querySelectorAll('[data-sz]').forEach(b=>b.onclick=()=>{grpSize=Math.max(1,Math.min(32,grpSize+ +b.dataset.sz)); renderResults();});
+  document.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{ if(b.dataset.tg==='deck') grpDeck=!grpDeck; else grpCross=!grpCross; renderResults();});
+  document.querySelectorAll('#tab-results .row').forEach(b=>b.onclick=()=>{ idx=+b.dataset.i; setTab('rate'); scrollTo(0,0); });
 }
 
 /* ---------- DEVICES ---------- */
