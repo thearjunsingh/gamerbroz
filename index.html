@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gameyboiz 2027 — Rank the Games</title>
+<meta name="theme-color" content="#0e1116">
+<style>
+:root{
+  --bg:#0e1116; --panel:#161b22; --panel2:#1d232c; --line:#2a313c;
+  --text:#e8edf3; --muted:#8b96a5; --accent:#7cf29a; --accent2:#5ab0ff;
+  --warn:#ffb454; --bad:#ff6b6b; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--accent2)}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 96px}
+.hidden{display:none!important}
+
+/* header */
+.top{position:sticky;top:0;z-index:10;background:rgba(14,17,22,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .in{max-width:760px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
+.brand{font-weight:800;letter-spacing:.02em}
+.brand span{color:var(--accent)}
+.spacer{flex:1}
+.pill{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.pill.ok{color:var(--accent)} .pill.busy{color:var(--warn)} .pill.err{color:var(--bad);border-color:#5a2a2a}
+.iconbtn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.banner{background:#2a2410;border:1px solid #5a4a1a;color:#ffd98a;padding:10px 12px;border-radius:10px;font-size:13px;margin-bottom:14px}
+
+/* who */
+h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.person{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;text-align:left;transition:transform .08s,border-color .15s}
+.person:hover{border-color:var(--accent);transform:translateY(-1px)}
+.person .nm{font-size:18px;font-weight:700}
+.person .pr{font-size:12px;color:var(--muted);margin-top:6px}
+.bar{height:5px;border-radius:9px;background:var(--panel2);overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+
+/* tabs */
+.tabs{display:flex;gap:6px;margin:4px 0 16px;overflow-x:auto}
+.tab{background:none;border:1px solid var(--line);border-radius:99px;padding:7px 14px;color:var(--muted);white-space:nowrap}
+.tab.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+
+/* game card */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.hero{position:relative;aspect-ratio:460/215;background:linear-gradient(135deg,#243049,#1a2a24);display:flex;align-items:flex-end}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero .fallback{position:relative;padding:18px;font-size:30px;font-weight:800;line-height:1.05;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.hero .count{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.6);border-radius:99px;padding:3px 10px;font-size:12px}
+.body{padding:16px 18px 18px}
+.title{font-size:24px;font-weight:800;margin:0 0 6px;line-height:1.15}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tag{font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--muted)}
+.pitch{margin:0 0 12px}
+.fans{background:linear-gradient(90deg,rgba(124,242,154,.09),rgba(90,176,255,.06));border:1px solid rgba(124,242,154,.25);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.fans b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--panel2);border-radius:10px;padding:8px 10px}
+.stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-weight:700;margin-top:2px}
+.gpu-Low{color:var(--accent)} .gpu-Medium{color:var(--warn)} .gpu-High{color:var(--bad)}
+.meta{font-size:13px;color:var(--muted);margin:0 0 6px}
+.meta strong{color:var(--text);font-weight:600}
+.note{font-size:13px;border-left:3px solid var(--accent2);padding:4px 10px;margin:10px 0 0;color:#c9d3df}
+.links{display:flex;gap:14px;margin-top:12px;font-size:13px}
+
+/* score pad */
+.scorebox{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.scorehead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.scorehead b{font-size:15px}
+.scorehead span{font-size:12px;color:var(--muted)}
+.pad{display:grid;grid-template-columns:repeat(11,1fr);gap:6px}
+.pad button{aspect-ratio:1;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-weight:700;font-size:16px;min-width:0;padding:0}
+.pad button.sel{color:#0e1116;border-color:transparent;transform:scale(1.06)}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
+.nav{display:flex;gap:8px;margin-top:12px}
+.nav button{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px}
+.nav button.primary{background:var(--accent);color:#0e1116;border-color:var(--accent);font-weight:700}
+.others{margin-top:12px;font-size:13px;color:var(--muted)}
+.others .chip{display:inline-block;margin:3px 4px 0 0;padding:2px 8px;border-radius:99px;background:var(--panel2)}
+@media (max-width:520px){
+  .pad{grid-template-columns:repeat(6,1fr)}
+  .title{font-size:21px}
+  .stats{grid-template-columns:repeat(3,1fr)}
+}
+
+/* list */
+.grp{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:6px;width:100%;text-align:left}
+.row:hover{border-color:#3a4452}
+.thumb{width:92px;aspect-ratio:460/215;border-radius:7px;background:linear-gradient(135deg,#243049,#1a2a24);flex:none;overflow:hidden;position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t small{color:var(--muted);font-size:12px}
+.sc{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:800;flex:none;background:var(--panel2);color:var(--muted);border:1px dashed var(--line)}
+.sc.has{border:none;color:#0e1116}
+
+/* results */
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.res{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.rank{width:26px;font-weight:800;color:var(--muted);text-align:right;flex:none}
+.res .t{flex:1;min-width:0}
+.res .t b{display:block}
+.res .t small{color:var(--muted);font-size:12px}
+.tot{text-align:right;flex:none}
+.tot b{font-size:20px;display:block;line-height:1}
+.tot small{color:var(--muted);font-size:11px}
+.minibar{height:4px;background:var(--panel2);border-radius:9px;margin-top:6px;overflow:hidden}
+.minibar i{display:block;height:100%;background:var(--accent)}
+
+/* devices */
+.dev{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dev label{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--muted);display:block}
+.dev input{display:block;width:100%;margin-top:4px;background:transparent;border:none;border-bottom:1px solid var(--line);color:var(--text);font:inherit;font-size:16px;padding:4px 0;outline:none}
+.dev input:focus{border-color:var(--accent)}
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+
+.done{text-align:center;padding:30px 10px}
+.done .big{font-size:42px}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;margin:60px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="top"><div class="in">
+  <button id="backBtn" class="iconbtn hidden" title="Switch person">←</button>
+  <div class="brand">GAMEYBOIZ <span>2027</span></div>
+  <div class="spacer"></div>
+  <div id="status" class="pill">Loading…</div>
+</div></div>
+
+<div class="wrap">
+  <div id="demoBanner" class="banner hidden">Demo mode: not connected to the sheet yet. Scores are saved on this device only. Add the Apps Script URL to <code>API_URL</code> to go live.</div>
+  <div id="loading"><div class="spin"></div></div>
+
+  <!-- WHO ARE YOU -->
+  <section id="who" class="hidden">
+    <h1>Who's ranking?</h1>
+    <p class="sub">Pick your name, then score each game 0–10. Everything saves to the shared sheet as you go.</p>
+    <div id="people" class="people"></div>
+  </section>
+
+  <!-- MAIN -->
+  <section id="main" class="hidden">
+    <h1 id="hello"></h1>
+    <p class="sub" id="progressText"></p>
+    <div class="tabs">
+      <button class="tab on" data-tab="rate">Rate</button>
+      <button class="tab" data-tab="list">List</button>
+      <button class="tab" data-tab="results">Results</button>
+      <button class="tab" data-tab="devices">Devices</button>
+    </div>
+    <div id="tab-rate"></div>
+    <div id="tab-list" class="hidden"></div>
+    <div id="tab-results" class="hidden"></div>
+    <div id="tab-devices" class="hidden"></div>
+  </section>
+</div>
+
+<script>
+/* =================================================================
+   CONFIG — paste your Apps Script web-app URL (ends in /exec) here.
+   Leave blank to run in demo mode with a snapshot of the sheet.
+   You can also pass it in the link: index.html?api=https://script.google.com/...
+   ================================================================= */
+const API_URL = '';
+
+/* Sheet column → display name (columns not listed show as-is) */
+const NAMES = { Alx:'Alex', Arj:'Arjun', Hol:'Holaday', Nic:'Nic', Kny:'Kenny', Reb:'Roebken' };
+
+/* =================================================================
+   GAME INFO — the "for fans of" data source. Keyed by exact Title in
+   the sheet. steam = Steam app id (used for header art + store link).
+   Add a new game to the sheet → add an entry here (optional; the app
+   still works without one).
+   ================================================================= */
+const GAME_INFO = {
+  "Helldivers 2":        { steam:553850,  tags:["Co-op shooter","Sci-fi"], pitch:"Four-person squads drop onto alien planets to fight bugs and robots for Super Earth. Friendly fire is always on, and so are the orbital strikes you call in.", fans:["Deep Rock Galactic","Starship Troopers","Earth Defense Force"] },
+  "Back 4 Blood":        { steam:924970,  tags:["Co-op shooter","Zombies"], pitch:"Spiritual successor to Left 4 Dead from the same team. Fight through hordes of infected, with a card deck that changes your build each run.", fans:["Left 4 Dead 2","World War Z","Vermintide 2"] },
+  "Lethal Company":      { steam:1966720, tags:["Co-op horror","Comedy"], pitch:"Contract workers scavenge abandoned moons for scrap to hit the Company's quota. Proximity voice chat turns every monster into a bit.", fans:["R.E.P.O.","Content Warning","Phasmophobia"] },
+  "Satisfactory":        { steam:526870,  tags:["Factory builder","Automation"], pitch:"First-person factory building on an alien world. Mine, belt, split, and optimize until your factory sprawls across the map.", fans:["Factorio","Dyson Sphere Program","Modded Minecraft"] },
+  "No Man's Sky":        { steam:275850,  tags:["Space exploration","Survival"], pitch:"A procedurally generated galaxy where you hop between planets, build bases, and fly freighters together.", fans:["Starfield","Subnautica","Elite Dangerous"] },
+  "Diablo IV":           { steam:2344520, tags:["Action RPG","Loot"], pitch:"Dark-fantasy dungeon crawling. Kill demons, get loot, then kill bigger demons for better loot.", fans:["Diablo III","Path of Exile","Last Epoch"] },
+  "Dota 2":              { steam:570,     tags:["MOBA","Competitive"], pitch:"5v5 lane-pushing strategy with 120+ heroes. Very deep, with a notoriously steep learning curve.", fans:["League of Legends","Heroes of the Storm","Deadlock"] },
+  "Overwatch":           { steam:2357570, tags:["Hero shooter","Competitive"], pitch:"5v5 objective shooter where every hero has a role, a kit, and an ultimate.", fans:["Marvel Rivals","Team Fortress 2","Paladins"] },
+  "Dead by Daylight":    { steam:381210,  tags:["Asymmetric horror","PvP"], pitch:"One player is the killer and four are survivors repairing generators to escape. Lots of horror-movie crossover killers.", fans:["Friday the 13th","Texas Chain Saw Massacre","Evil Dead: The Game"] },
+  "Ready or Not":        { steam:1144200, tags:["Tactical shooter","Co-op"], pitch:"Slow, methodical SWAT room-clearing. Planning and callouts matter more than aim.", fans:["SWAT 4","Rainbow Six Siege","Ground Branch"] },
+  "R.E.P.O.":            { steam:3241660, tags:["Co-op horror","Physics comedy"], pitch:"Haul fragile valuables out of monster-filled buildings with a physics grabber. Every broken vase comes out of your pay.", fans:["Lethal Company","Content Warning","Human: Fall Flat"] },
+  "Abiotic Factor":      { steam:427410,  tags:["Survival crafting","Sci-fi"], pitch:"A team of scientists has to survive a research facility after a containment breach. It's Half-Life by way of survival crafting.", fans:["Half-Life","Grounded","Valheim"] },
+  "Void Crew":           { steam:1063420, tags:["Co-op ship sim","Sci-fi"], pitch:"Each player runs a station (pilot, gunner, engineer) on one spaceship that is always on fire.", fans:["FTL","Barotrauma","Sea of Thieves"] },
+  "Path of Exile 2":     { steam:2694490, tags:["Action RPG","Free to play"], pitch:"A deep, deliberate action RPG with a huge skill-gem system and a famously enormous endgame.", fans:["Diablo IV","Path of Exile","Grim Dawn"] },
+  "Marvel Rivals":       { steam:2767030, tags:["Hero shooter","Free to play"], pitch:"6v6 Marvel hero shooter with team-up abilities and destructible maps.", fans:["Overwatch","Paladins","Valorant"] },
+  "Don't Starve Together":{ steam:322330, tags:["Survival","Co-op"], pitch:"Gothic, hand-drawn wilderness survival. Hunger, sanity, and winter all want you dead.", fans:["Terraria","Core Keeper","Oxygen Not Included"] },
+  "Sea of Thieves":      { steam:1172620, tags:["Pirate sandbox","Co-op"], pitch:"Crew a pirate ship together. Sail, dig up treasure, fight skeletons, and get sunk by other players.", fans:["Valheim","Assassin's Creed IV: Black Flag","Skull and Bones"] },
+  "Brawlhalla":          { steam:291550,  tags:["Platform fighter","Free to play"], pitch:"Free Smash-style brawler with simple controls and big custom lobbies.", fans:["Super Smash Bros.","Rivals of Aether","MultiVersus"] },
+  "Escape Simulator":    { steam:1435790, tags:["Puzzle","Co-op"], pitch:"First-person escape rooms with physics objects, plus a big library of community rooms.", fans:["The Room","Portal 2 co-op","Escape Academy"] },
+  "Party Animals":       { steam:1260320, tags:["Physics brawler","Party"], pitch:"Floppy, adorable animals wrestle and toss each other off the map.", fans:["Gang Beasts","Fall Guys","Human: Fall Flat"] },
+  "Pummel Party":        { steam:880940,  tags:["Party board game","Minigames"], pitch:"A board game full of minigames, with items built to ruin friendships.", fans:["Mario Party","Jackbox Party Packs","Fall Guys"] },
+  "Lockdown Protocol":   { steam:2780980, tags:["Social deduction","First-person"], pitch:"First-person Among Us. Finish tasks in a facility while hidden dissidents sabotage and lie.", fans:["Among Us","Goose Goose Duck","Project Winter"] },
+  "Terraria":            { steam:105600,  tags:["2D sandbox","Bosses"], pitch:"Dig, build, and fight your way through a 2D world packed with bosses and gear.", fans:["Minecraft","Core Keeper","Starbound"] },
+  "Stardew Valley":      { steam:413150,  tags:["Farming","Cozy"], pitch:"Take over a farm and grow crops, fish, mine, and befriend the town. In co-op, everyone farms together.", fans:["Harvest Moon","Animal Crossing","Core Keeper"] },
+  "Core Keeper":         { steam:1621690, tags:["Mining sandbox","Co-op"], pitch:"Top-down underground exploration with mining, farming, crafting, and boss fights.", fans:["Terraria","Stardew Valley","Don't Starve Together"] },
+  "7 Days to Die":       { steam:251570,  tags:["Zombie survival","Crafting"], pitch:"Voxel survival crafting. Build a fortress before the blood-moon horde shows up every seventh night.", fans:["Minecraft","Project Zomboid","DayZ"] },
+  "Valheim":             { steam:892970,  tags:["Survival","Vikings"], pitch:"A Viking afterlife where you build longhouses, sail longships, and take down mythic bosses together.", fans:["Enshrouded","V Rising","Minecraft"] },
+  "Minecraft":           { link:"https://www.minecraft.net", tags:["Sandbox","Survival"], pitch:"Blocks, building, and survival, about as open-ended as co-op gets.", fans:["Terraria","Valheim","Core Keeper"] },
+  "Golf With Your Friends":{ steam:431240, tags:["Mini golf","Party"], pitch:"Chaotic mini golf where the balls can hit each other and the courses get silly.", fans:["Golf It!","Wii Sports","Mario Golf"] },
+  "Among Us":            { steam:945360,  tags:["Social deduction","Party"], pitch:"Crewmates do tasks while impostors sabotage and kill. Then everyone argues in the meeting.", fans:["Goose Goose Duck","Mafia / Werewolf","Town of Salem"] },
+  "Goose Goose Duck":    { steam:1568590, tags:["Social deduction","Free to play"], pitch:"Among Us with geese and ducks, plus many more special roles. Free.", fans:["Among Us","Lockdown Protocol","Werewolf"] },
+  "Barotrauma":          { steam:602960,  tags:["Co-op sub sim","Chaos"], pitch:"Crew a submarine under Europa's ice. It's a comedy until the hull breaches.", fans:["Void Crew","FTL","Space Station 13"] },
+  "Palworld":            { steam:1623730, tags:["Creature survival","Crafting"], pitch:"Catch creatures and put them to work in a survival-crafting world. There are also guns.", fans:["Pokémon","ARK","Valheim"] }
+};
+
+/* Demo snapshot of the sheet (used only when API_URL is blank) */
+const DEMO = (() => {
+  const P = ["Alx","Arj","Hol","Nic","Kny","Reb"];
+  const R = [
+    ["Helldivers 2","4","High","PC, PS5, Xbox Series X|S","Yes (all)","Rated Playable on Deck but rough: low settings, around 30fps. Has a Steam Deck graphics preset",{Alx:6,Hol:5}],
+    ["Back 4 Blood","4","Medium","PC, PS4/PS5, Xbox One/Series","Yes (all)","Runs around 60fps on Deck. 4v4 Swarm PvP mode fits 8 players",{Alx:3,Hol:4}],
+    ["Lethal Company","4","Low","PC","No (PC only)","MoreCompany mod raises the player cap; everyone needs the mod",{Alx:8,Hol:8}],
+    ["Satisfactory","4","High","PC, PS5, Xbox Series X|S","Yes (all, needs Epic account)","Large late-game factories are hard on the Deck",{Alx:7,Hol:8}],
+    ["No Man's Sky","4","Medium","PC, Mac, PS4/PS5, Xbox One/Series, Switch/Switch 2","Yes (all)","Party cap is 4, but up to 32 players can share a session",{Alx:5,Hol:3}],
+    ["Diablo IV","4","Medium","PC (Steam/Battle.net), PS4/PS5, Xbox One/Series","Yes (all)","",{Alx:6,Hol:4}],
+    ["Dota 2","5","Low","PC, Mac, Linux","N/A (PC only)","5 per team; 10 in a private lobby. Free",{Alx:0,Hol:10}],
+    ["Overwatch","5","Medium","PC, PS4/PS5, Xbox One/Series, Switch","Yes (all)","Party of 5 for 5v5; custom games hold more. Free",{Alx:3,Hol:4}],
+    ["Dead by Daylight","5","Medium","PC, PS4/PS5, Xbox One/Series, Switch","Yes (all)","4 survivors + 1 killer",{Alx:5,Hol:7}],
+    ["Ready or Not","5","High","PC, PS5, Xbox Series X|S","Yes (all)","Tactical SWAT co-op. A modded PC host locks out console players",{Alx:9,Hol:9}],
+    ["R.E.P.O.","6","Low","PC","No (PC only)","Lethal Company-style horror comedy; mods raise the cap",{Alx:9,Hol:10}],
+    ["Abiotic Factor","6","Medium","PC, PS5, Xbox Series X|S","Yes (all, opt-in)","Needs manual graphics settings on Deck",{Alx:9,Hol:10}],
+    ["Void Crew","6","Medium","PC, PS5, Xbox Series X|S","Yes (all)","Crew of up to 6 runs one spaceship",{Alx:9,Hol:9}],
+    ["Path of Exile 2","6","Medium","PC, PS5, Xbox Series X|S","Yes (all)","Deck Verified; campaign runs fine, endgame can struggle. Free to play",{Alx:9,Hol:10}],
+    ["Marvel Rivals","6","High","PC, PS5, Xbox Series X|S","Yes (all)","Rated Playable on Deck; needs community controller layout. Free",{Alx:6,Hol:0}],
+    ["Don't Starve Together","6","Low","PC, PS4, Switch","No (PC only)","",{Alx:5,Hol:1}],
+    ["Sea of Thieves","8","Medium","PC, Xbox One/Series, PS5","Yes (all)","Party is capped at 4, but you can make an alliance in-game (two ships share gold)",{Alx:4,Hol:6}],
+    ["Brawlhalla","8","Low","PC, PS4/PS5, Xbox, Switch, iOS, Android","Yes (all)","8 in custom games. Free",{Alx:6,Hol:2}],
+    ["Escape Simulator","8","Low","PC, PS, Xbox, Switch","Unconfirmed","Built-in rooms work best with about 3; community rooms tested with up to 10",{Alx:7,Hol:6}],
+    ["Party Animals","8","Medium","PC, Xbox One/Series, PS5","Yes (all)","Physics brawler",{Alx:7,Hol:5}],
+    ["Pummel Party","8","Low","PC","No (PC only)","Mario Party-style board game and minigames",{Alx:7,Hol:6}],
+    ["Lockdown Protocol","8","Low","PC","No (PC only)","Social deduction co-op",{Alx:7,Hol:7}],
+    ["Terraria","8","Low","PC, Mac, Linux, consoles, mobile","Same network only","Update 1.4.6 added crossplay on the same Wi-Fi/LAN; online crossplay is planned",{Alx:0,Hol:1}],
+    ["Stardew Valley","8","Low","PC, Mac, Linux, consoles, mobile","No (PC only)","",{Alx:3,Hol:1}],
+    ["Core Keeper","8","Low","PC, PS4/PS5, Xbox, Switch","No (PC only)","",{Alx:8,Hol:7}],
+    ["7 Days to Die","8","Medium","PC, PS5, Xbox Series X|S","Yes (all)","Zombie survival with horde nights",{Alx:9,Hol:9}],
+    ["Valheim","10","Medium","PC, Mac, Linux, Xbox, PS5, Switch 2","Yes (all)","1.0 launched Sept 2026 and added PS5 and Switch 2",{Alx:8,Hol:10}],
+    ["Minecraft","10","Low","PC, Mac, consoles, mobile","Bedrock: yes / Java: PC only","Not on Steam; on Deck needs a launcher (e.g. Prism) in Desktop Mode. 10 on Realms, more on servers",{Alx:5,Hol:6}],
+    ["Golf With Your Friends","12","Low","PC, PS4, Xbox One, Switch","No (PC only)","",{Alx:5,Hol:1}],
+    ["Among Us","15","Low","PC, PS, Xbox, Switch, iOS, Android","Yes (all)","Social deduction",{Alx:1,Hol:0}],
+    ["Goose Goose Duck","16","Low","PC, Mac, iOS, Android","Yes (PC + mobile)","Among Us-style. Free",{Alx:8,Hol:9}],
+    ["Barotrauma","16","Low","PC","No (PC only)","Submarine crew chaos",{Alx:10,Hol:9}],
+    ["Palworld","32","High","PC, Xbox, PS5","Yes (all)","4 in a hosted co-op world; up to 32 on dedicated servers",{Alx:8,Hol:9}]
+  ];
+  return {
+    people:P,
+    games:R.map(r=>({title:r[0],players:r[1],gpu:r[2],platforms:r[3],crossplay:r[4],notes:r[5],scores:r[6]})),
+    devices:{columns:["Steam / Windows","PS5","Xbox","Switch","Oculus"],
+      rows:{Alex:{},Arjun:{},Holaday:{"Steam / Windows":"PC, Deck",PS5:"y",Xbox:"n",Switch:"2",Oculus:"2"},Nic:{},Kenny:{},Roebken:{},Louise:{},Se:{}}},
+    legend:"GPU Strain is rated for a launch (LCD) Steam Deck: Low = runs smoothly, Medium = needs some tweaks for 40-60fps, High = low settings, around 30fps or rough"
+  };
+})();
+
+/* ================================================================= */
+const api = new URLSearchParams(location.search).get('api') || API_URL;
+const DEMO_MODE = !api;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fullName = p => NAMES[p] || p;
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+let data = null, me = null, idx = 0, tab = 'rate', resFilter = 'all';
+const pending = {};          // title -> score ('' = clear)
+let saveTimer = null, saving = false;
+
+function status(text, cls=''){ const s=$('#status'); s.textContent=text; s.className='pill '+cls; }
+
+/* ---------- data ---------- */
+async function load(){
+  if (DEMO_MODE){
+    data = structuredClone(DEMO);
+    const local = store.get('gb27-demo') || {};
+    for (const g of data.games) for (const p in local) if (local[p][g.title] !== undefined){
+      const v = local[p][g.title]; if (v === '') delete g.scores[p]; else g.scores[p] = v;
+    }
+    $('#demoBanner').classList.remove('hidden');
+    status('Demo', 'busy');
+    return;
+  }
+  const r = await fetch(api, {cache:'no-store'});
+  const j = await r.json();
+  if (j.ok === false) throw new Error(j.error);
+  mergeServer(j);
+  status('Synced', 'ok');
+}
+function mergeServer(j){
+  // keep any unsaved local edits on top of fresh server data
+  data = j;
+  if (me) for (const t in pending){ const g = data.games.find(g=>g.title===t); if(!g) continue;
+    if (pending[t]==='') delete g.scores[me]; else g.scores[me]=pending[t]; }
+}
+
+function setScore(game, v){
+  if (v === '' ) delete game.scores[me]; else game.scores[me] = v;
+  pending[game.title] = v;
+  if (DEMO_MODE){
+    const local = store.get('gb27-demo') || {}; (local[me] ||= {})[game.title] = v; store.set('gb27-demo', local);
+    delete pending[game.title]; status('Saved on device','busy'); return;
+  }
+  status('Saving…','busy');
+  clearTimeout(saveTimer); saveTimer = setTimeout(flush, 700);
+}
+async function flush(){
+  if (saving){ saveTimer = setTimeout(flush, 400); return; }
+  const batch = {...pending}; if (!Object.keys(batch).length) return;
+  saving = true;
+  try{
+    const r = await fetch(api, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'saveScores', person:me, scores:batch}) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    for (const t in batch) if (pending[t] === batch[t]) delete pending[t];
+    mergeServer(j.data);
+    status(Object.keys(pending).length ? 'Saving…' : 'Saved ✓', Object.keys(pending).length ? 'busy':'ok');
+    if (tab === 'results') renderResults();
+  }catch(e){
+    console.error(e); status('Not saved — tap to retry','err');
+  }finally{ saving = false; }
+}
+$('#status').onclick = () => { if (Object.keys(pending).length && !DEMO_MODE) flush(); };
+window.addEventListener('beforeunload', e => { if (Object.keys(pending).length && !DEMO_MODE){ e.preventDefault(); e.returnValue=''; } });
+
+/* ---------- helpers ---------- */
+const info = g => GAME_INFO[g.title] || {};
+const art = g => info(g).steam ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${info(g).steam}/header.jpg` : '';
+const storeLink = g => info(g).steam ? `https://store.steampowered.com/app/${info(g).steam}/` : (info(g).link || `https://www.google.com/search?q=${encodeURIComponent(g.title+' game')}`);
+const trailer = g => `https://www.youtube.com/results?search_query=${encodeURIComponent(g.title+' gameplay trailer')}`;
+function scoreColor(v){ const h = Math.round(v*12); return `hsl(${h} 75% 60%)`; } // 0 red → 10 green
+const myCount = () => data.games.filter(g => g.scores[me] !== undefined).length;
+const groupOf = g => { const n = +g.players; return n<=4?'4':n===5?'5':n===6?'6':n===8?'8':'10+'; };
+const groupLabel = k => k==='10+' ? '10+ players' : `Up to ${k} players`;
+const total = g => Object.values(g.scores).reduce((a,b)=>a+b,0);
+
+/* ---------- WHO ---------- */
+function renderWho(){
+  me = null; $('#backBtn').classList.add('hidden');
+  $('#main').classList.add('hidden'); $('#who').classList.remove('hidden');
+  $('#people').innerHTML = data.people.map(p => {
+    const n = data.games.filter(g=>g.scores[p]!==undefined).length, pct = Math.round(n/data.games.length*100);
+    return `<button class="person" data-p="${esc(p)}"><div class="nm">${esc(fullName(p))}</div>
+      <div class="pr">${n} of ${data.games.length} rated</div><div class="bar"><i style="width:${pct}%"></i></div></button>`;
+  }).join('');
+  document.querySelectorAll('.person').forEach(b => b.onclick = () => pick(b.dataset.p));
+}
+function pick(p){
+  me = p; store.set('gb27-me', p);
+  const first = data.games.findIndex(g => g.scores[me] === undefined);
+  idx = first < 0 ? 0 : first;
+  $('#who').classList.add('hidden'); $('#main').classList.remove('hidden'); $('#backBtn').classList.remove('hidden');
+  setTab(myCount() === data.games.length ? 'list' : 'rate');
+  window.scrollTo(0,0);
+}
+$('#backBtn').onclick = async () => { if (!DEMO_MODE && Object.keys(pending).length) await flush(); renderWho(); };
+
+/* ---------- TABS ---------- */
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+function setTab(t){
+  tab = t;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
+  ['rate','list','results','devices'].forEach(k => $('#tab-'+k).classList.toggle('hidden', k!==t));
+  renderHeader();
+  ({rate:renderRate, list:renderList, results:renderResults, devices:renderDevices})[t]();
+  if (t==='results' && !DEMO_MODE && !Object.keys(pending).length) load().then(renderResults).catch(()=>{});
+}
+function renderHeader(){
+  const n = myCount(), N = data.games.length;
+  $('#hello').textContent = `Hey ${fullName(me)}`;
+  $('#progressText').innerHTML = n===N ? `All ${N} games rated. Tweak anything below.` :
+    `${n} of ${N} rated <div class="bar" style="max-width:260px"><i style="width:${n/N*100}%"></i></div>`;
+}
+
+/* ---------- RATE ---------- */
+function heroImg(g, cls='hero'){
+  const src = art(g);
+  return src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove()">` : '';
+}
+function renderRate(){
+  const N = data.games.length;
+  if (!N){ $('#tab-rate').innerHTML = '<p class="sub">No games in the sheet yet.</p>'; return; }
+  idx = Math.max(0, Math.min(idx, N-1));
+  const g = data.games[idx], i = info(g), mine = g.scores[me];
+  const others = data.people.filter(p => p!==me && g.scores[p]!==undefined);
+  $('#tab-rate').innerHTML = `
+  <article class="card">
+    <div class="hero"><div class="fallback">${esc(g.title)}</div>${heroImg(g)}<div class="count">${idx+1} / ${N}</div></div>
+    <div class="body">
+      <h2 class="title">${esc(g.title)}</h2>
+      ${i.tags ? `<div class="tags">${i.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
+      ${i.pitch ? `<p class="pitch">${esc(i.pitch)}</p>`:''}
+      ${i.fans ? `<div class="fans"><b>For fans of</b>${i.fans.map(esc).join(' · ')}</div>`:''}
+      <div class="stats">
+        <div class="stat"><div class="k">Players</div><div class="v">Up to ${esc(g.players)}</div></div>
+        <div class="stat" title="${esc(data.legend||'')}"><div class="k">Deck strain</div><div class="v gpu-${esc(g.gpu)}">${esc(g.gpu||'?')}</div></div>
+        <div class="stat"><div class="k">Cross-play</div><div class="v" style="font-size:13px">${esc(g.crossplay||'?')}</div></div>
+      </div>
+      <p class="meta"><strong>Platforms:</strong> ${esc(g.platforms)}</p>
+      ${g.notes ? `<p class="note">${esc(g.notes)}</p>`:''}
+      <div class="links"><a href="${storeLink(g)}" target="_blank" rel="noopener">${i.steam?'Steam page':'Website'} ↗</a><a href="${trailer(g)}" target="_blank" rel="noopener">Watch trailer ↗</a></div>
+    </div>
+  </article>
+  <div class="scorebox">
+    <div class="scorehead"><b>Your score</b><span>${mine===undefined?'Not rated yet':'Tap again to clear'}</span></div>
+    <div class="pad">${Array.from({length:11},(_,v)=>`<button data-v="${v}" class="${mine===v?'sel':''}" style="${mine===v?`background:${scoreColor(v)}`:''}">${v}</button>`).join('')}</div>
+    <div class="scale"><span>0 = hard pass</span><span>10 = let's play tonight</span></div>
+    <div class="nav">
+      <button id="prev" ${idx===0?'disabled style="opacity:.4"':''}>← Prev</button>
+      <button id="next" class="primary">${idx===N-1?'Done':'Next →'}</button>
+    </div>
+    ${others.length ? `<div class="others">Others so far: ${others.map(p=>`<span class="chip">${esc(fullName(p))} ${g.scores[p]}</span>`).join('')}</div>`:''}
+  </div>`;
+  document.querySelectorAll('.pad button').forEach(b => b.onclick = () => {
+    const v = +b.dataset.v;
+    if (g.scores[me] === v){ setScore(g, ''); renderRate(); renderHeader(); return; }
+    setScore(g, v); renderRate(); renderHeader();
+    setTimeout(() => { if (tab==='rate' && data.games[idx]===g) go(+1); }, 380);
+  });
+  $('#prev').onclick = () => go(-1);
+  $('#next').onclick = () => go(+1);
+}
+function go(d){
+  const N = data.games.length;
+  if (d>0 && idx===N-1){
+    const nextUnrated = data.games.findIndex(g => g.scores[me]===undefined);
+    if (nextUnrated>=0){ idx = nextUnrated; renderRate(); scrollTo(0,0); return; }
+    setTab('results'); return;
+  }
+  idx = Math.max(0, Math.min(N-1, idx+d)); renderRate();
+  $('#tab-rate').scrollIntoView({block:'start', behavior:'smooth'});
+}
+document.addEventListener('keydown', e => {
+  if (tab!=='rate' || !me || e.target.tagName==='INPUT') return;
+  if (e.key==='ArrowRight') go(+1); else if (e.key==='ArrowLeft') go(-1);
+  else if (/^[0-9]$/.test(e.key)){ const b = document.querySelector(`.pad button[data-v="${e.key}"]`); b && b.click(); }
+});
+
+/* ---------- LIST ---------- */
+function renderList(){
+  let html = '', last = null;
+  data.games.forEach((g, i) => {
+    const k = groupOf(g);
+    if (k!==last){ html += `<div class="grp">${groupLabel(k)}</div>`; last = k; }
+    const s = g.scores[me];
+    html += `<button class="row" data-i="${i}"><div class="thumb">${heroImg(g)}</div>
+      <div class="t"><b>${esc(g.title)}</b><small>${esc((info(g).fans||[]).length ? 'Fans of '+info(g).fans.slice(0,2).join(', ') : g.platforms)}</small></div>
+      <div class="sc ${s!==undefined?'has':''}" style="${s!==undefined?`background:${scoreColor(s)}`:''}">${s!==undefined?s:'–'}</div></button>`;
+  });
+  $('#tab-list').innerHTML = html;
+  document.querySelectorAll('.row').forEach(b => b.onclick = () => { idx = +b.dataset.i; setTab('rate'); scrollTo(0,0); });
+}
+
+/* ---------- RESULTS ---------- */
+function renderResults(){
+  const groups = ['all','4','5','6','8','10+'];
+  let games = data.games.filter(g => resFilter==='all' || groupOf(g)===resFilter);
+  games = games.map(g => ({g, t: total(g), n: Object.keys(g.scores).length}))
+               .sort((a,b) => b.t-a.t || (b.n?b.t/b.n:0)-(a.n?a.t/a.n:0));
+  const max = Math.max(1, ...games.map(x=>x.t));
+  const raters = data.people.filter(p => data.games.some(g=>g.scores[p]!==undefined));
+  $('#tab-results').innerHTML = `
+    <p class="sub" style="margin-bottom:10px">Ranked by total score (same as the Sum column). ${raters.length} of ${data.people.length} people have voted: ${raters.map(fullName).map(esc).join(', ')||'nobody yet'}.</p>
+    <div class="filters">${groups.map(k=>`<button class="tab ${resFilter===k?'on':''}" data-f="${k}">${k==='all'?'All':k==='10+'?'10+':'≤'+k}${k==='all'?'':' players'}</button>`).join('')}</div>
+    ${games.map((x,i)=>`<div class="res"><div class="rank">${i+1}</div>
+      <div class="t"><b>${esc(x.g.title)}</b><small>${data.people.filter(p=>x.g.scores[p]!==undefined).map(p=>`${esc(fullName(p))} ${x.g.scores[p]}`).join(' · ')||'No votes yet'}</small>
+      <div class="minibar"><i style="width:${x.t/max*100}%"></i></div></div>
+      <div class="tot"><b>${x.t}</b><small>${x.n?('avg '+(x.t/x.n).toFixed(1)):''}</small></div></div>`).join('')}`;
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { resFilter = b.dataset.f; renderResults(); });
+}
+
+/* ---------- DEVICES ---------- */
+function renderDevices(){
+  const dev = data.devices || {columns:[],rows:{}};
+  const name = fullName(me);
+  const key = Object.keys(dev.rows).find(n => n.toLowerCase()===name.toLowerCase()) || name;
+  const row = dev.rows[key] || {};
+  const ph = {"Steam / Windows":"e.g. PC, Deck", "PS5":"y / n", "Xbox":"y / n", "Switch":"y / n / 2", "Oculus":"y / n"};
+  $('#tab-devices').innerHTML = `
+    <p class="sub" style="margin-bottom:12px">What can you play on? This fills in your row on the Devices Owned tab.</p>
+    <div class="dev">${dev.columns.map(c=>`<label>${esc(c)}<input data-c="${esc(c)}" value="${esc(row[c]||'')}" placeholder="${esc(ph[c]||'')}" autocomplete="off"></label>`).join('')}</div>
+    <p class="hint">Saves when you leave a field.</p>`;
+  document.querySelectorAll('.dev input').forEach(inp => inp.onchange = async () => {
+    const c = inp.dataset.c, v = inp.value.trim();
+    (dev.rows[key] ||= {})[c] = v;
+    if (DEMO_MODE){ status('Saved on device','busy'); return; }
+    status('Saving…','busy');
+    try{
+      const r = await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify({action:'saveDevices', name:key, values:{[c]:v}})});
+      const j = await r.json(); if(!j.ok) throw new Error(j.error);
+      data.devices = j.data.devices; status('Saved ✓','ok');
+    }catch(e){ console.error(e); status('Not saved','err'); }
+  });
+}
+
+/* ---------- boot ---------- */
+(async () => {
+  try{ await load(); }
+  catch(e){
+    console.error(e);
+    $('#loading').innerHTML = `<p class="sub" style="text-align:center;margin-top:40px">Couldn't reach the sheet.<br><small>${esc(e.message)}</small></p>`;
+    status('Offline','err'); return;
+  }
+  $('#loading').classList.add('hidden');
+  const last = store.get('gb27-me');
+  if (last && data.people.includes(last)) pick(last); else renderWho();
+})();
+</script>
+</body>
+</html>
