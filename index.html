@@ -97,7 +97,9 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .row .t{flex:1;min-width:0}
 .row .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .t small{color:var(--muted);font-size:12px}
+.row .t small{color:var(--muted);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .rank{width:22px;font-size:13px}
+@media (max-width:520px){.thumb{width:68px}}
 .sc{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:800;flex:none;background:var(--panel2);color:var(--muted);border:1px dashed var(--line)}
 .sc.has{border:none;color:#0e1116}
 
@@ -153,7 +155,7 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
     <p class="sub" id="progressText"></p>
     <div class="tabs">
       <button class="tab on" data-tab="rate">Rate</button>
-      <button class="tab" data-tab="list">List</button>
+      <button class="tab" data-tab="list">My votes</button>
       <button class="tab" data-tab="results">Results</button>
       <button class="tab" data-tab="devices">Devices</button>
     </div>
@@ -381,7 +383,7 @@ function setTab(t){
 function renderHeader(){
   const n = myCount(), N = data.games.length;
   $('#hello').textContent = `Hey ${fullName(me)}`;
-  $('#progressText').innerHTML = n===N ? `All ${N} games rated. Tweak anything below.` :
+  $('#progressText').innerHTML = n===N ? `All ${N} games rated. Here's your ranking. Tap any game to change its score.` :
     `${n} of ${N} rated <div class="bar" style="max-width:260px"><i style="width:${n/N*100}%"></i></div>`;
 }
 
@@ -450,17 +452,40 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- LIST ---------- */
+let listSort = 'score';   // 'score' = my votes high→low, 'group' = sheet order by player count
+function listRow(g, i, rank){
+  const s = g.scores[me];
+  return `<button class="row" data-i="${i}">${rank?`<div class="rank">${rank}</div>`:''}<div class="thumb">${heroImg(g)}</div>
+    <div class="t"><b>${esc(g.title)}</b><small>Up to ${esc(g.players)} players${(info(g).fans||[]).length ? ' · Fans of '+esc(info(g).fans.slice(0,2).join(', ')) : ''}</small></div>
+    <div class="sc ${s!==undefined?'has':''}" style="${s!==undefined?`background:${scoreColor(s)}`:''}">${s!==undefined?s:'–'}</div></button>`;
+}
 function renderList(){
-  let html = '', last = null;
-  data.games.forEach((g, i) => {
-    const k = groupOf(g);
-    if (k!==last){ html += `<div class="grp">${groupLabel(k)}</div>`; last = k; }
-    const s = g.scores[me];
-    html += `<button class="row" data-i="${i}"><div class="thumb">${heroImg(g)}</div>
-      <div class="t"><b>${esc(g.title)}</b><small>${esc((info(g).fans||[]).length ? 'Fans of '+info(g).fans.slice(0,2).join(', ') : g.platforms)}</small></div>
-      <div class="sc ${s!==undefined?'has':''}" style="${s!==undefined?`background:${scoreColor(s)}`:''}">${s!==undefined?s:'–'}</div></button>`;
-  });
-  $('#tab-list').innerHTML = html;
+  const sortBtns = `<div class="filters">
+    <button class="tab ${listSort==='score'?'on':''}" data-sort="score">My scores, high → low</button>
+    <button class="tab ${listSort==='group'?'on':''}" data-sort="group">By player count</button></div>`;
+  let html = '';
+  const all = data.games.map((g,i)=>({g,i}));
+  if (listSort === 'score'){
+    const rated = all.filter(x=>x.g.scores[me]!==undefined)
+      .sort((a,b)=> b.g.scores[me]-a.g.scores[me] || a.g.title.localeCompare(b.g.title));
+    const unrated = all.filter(x=>x.g.scores[me]===undefined);
+    if (rated.length){
+      html += `<div class="grp">Your ranking · ${rated.length} rated</div>`;
+      let rank = 0, prev = null;
+      rated.forEach((x,k)=>{ if (x.g.scores[me]!==prev){ rank = k+1; prev = x.g.scores[me]; } html += listRow(x.g, x.i, rank); });
+    } else html += `<p class="sub">You haven't rated anything yet. Head to <b>Rate</b> to start.</p>`;
+    if (unrated.length){
+      html += `<div class="grp">Not rated yet · ${unrated.length}</div>`;
+      unrated.forEach(x=> html += listRow(x.g, x.i));
+    }
+  } else {
+    let last = null;
+    all.forEach(({g,i})=>{ const k = groupOf(g);
+      if (k!==last){ html += `<div class="grp">${groupLabel(k)}</div>`; last = k; }
+      html += listRow(g, i); });
+  }
+  $('#tab-list').innerHTML = sortBtns + html;
+  document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { listSort = b.dataset.sort; renderList(); });
   document.querySelectorAll('.row').forEach(b => b.onclick = () => { idx = +b.dataset.i; setTab('rate'); scrollTo(0,0); });
 }
 
