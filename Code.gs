@@ -1,4 +1,8 @@
 /**
+ * @OnlyCurrentDoc
+ */
+
+/**
  * Gameyboiz 2027 — ranking API
  * ---------------------------------------------------------------
  * Paste this into the sheet: Extensions > Apps Script > Code.gs
