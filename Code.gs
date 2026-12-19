@@ -14,8 +14,11 @@
  * GET  -> { people, games, devices, legend }
  * POST -> { action:'saveScores',  person:'Arj', scores:{ 'Valheim': 8, 'Dota 2': '' } }
  *         { action:'saveDevices', name:'Arjun', values:{ 'PS5':'y' } }
+ *         { action:'addGame', person:'Arj', game:{ title, players, gpu, platforms,
+ *           crossplay, notes, pitch, fans }, score: 8 }
  *
- * Only writes: 0–10 scores in a person's own column, and cells on Devices Owned.
+ * Only writes: 0–10 scores in a person's own column, cells on Devices Owned,
+ * and new game rows (only for someone who has scored every existing game).
  * Rows are matched by Title / Name each time, so re-ordering the sheet is safe.
  */
 
@@ -33,6 +36,7 @@ function doPost(e) {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (req.action === 'saveScores') saveScores_(req.person, req.scores || {});
     else if (req.action === 'saveDevices') saveDevices_(req.name, req.values || {});
+    else if (req.action === 'addGame') addGame_(req.person, req.game || {}, req.score);
     else throw new Error('Unknown action');
     SpreadsheetApp.flush();
     return out_({ ok: true, data: readAll_() });
@@ -77,6 +81,8 @@ function readAll_() {
       platforms: get(row, 'Platforms'),
       crossplay: get(row, 'Cross-Play'),
       notes: get(row, 'Notes'),
+      pitch: get(row, 'Pitch'),
+      fans: get(row, 'For Fans Of'),
       scores: scores
     });
   }
@@ -143,6 +149,57 @@ function saveDevices_(name, values) {
     if (c < 1) return;
     sh.getRange(r + 1, c + 1).setValue(String(values[colName]).slice(0, 60));
   });
+}
+
+function addGame_(person, game, score) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(GAMES_SHEET);
+  const v = sh.getDataRange().getDisplayValues();
+  const head = v[0].map(function (s) { return String(s).trim(); });
+  const tCol = head.indexOf('Title'), pCol = head.indexOf('Players'), sumCol = head.indexOf('Sum');
+  const who = head.indexOf(String(person || '').trim());
+  if (who < 0 || who >= tCol || who === sumCol) throw new Error('Unknown person: ' + person);
+
+  const clip = function (x, n) { return String(x == null ? '' : x).trim().slice(0, n); };
+  const title = clip(game.title, 80);
+  const players = Math.round(Number(game.players));
+  if (!title) throw new Error('Title is required');
+  if (!(players >= 1 && players <= 100)) throw new Error('Players must be 1–100');
+  const gpu = ['Low', 'Medium', 'High'].indexOf(game.gpu) >= 0 ? game.gpu : '';
+
+  // existing game rows: [sheetRow, title, players]
+  const rows = [];
+  for (let i = 1; i < v.length; i++) {
+    const t = String(v[i][tCol] || '').trim(), p = String(v[i][pCol] || '').trim();
+    if (t && p) rows.push([i + 1, t, Number(p)]);
+  }
+  if (rows.some(function (r) { return r[1].toLowerCase() === title.toLowerCase(); }))
+    throw new Error(title + ' is already on the list');
+  // must have scored every existing game
+  const unrated = rows.filter(function (r) { return String(v[r[0] - 1][who]).trim() === ''; });
+  if (unrated.length) throw new Error('Score all ' + rows.length + ' games before adding new ones');
+
+  // insert into its player-count section: after the last game with players <= new count
+  let after = null;
+  rows.forEach(function (r) { if (r[2] <= players) after = r[0]; });
+  let newRow, template;
+  if (after) { sh.insertRowAfter(after); newRow = after + 1; template = after; }
+  else { const first = rows.length ? rows[0][0] : 2; sh.insertRowBefore(first); newRow = first; template = first + 1; }
+
+  const lastCol = sh.getLastColumn();
+  sh.getRange(template, 1, 1, lastCol).copyTo(sh.getRange(newRow, 1, 1, lastCol), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  if (sumCol >= 0) sh.getRange(template, sumCol + 1).copyTo(sh.getRange(newRow, sumCol + 1)); // keeps =SUM(...) relative
+
+  const set = function (name, val) { const c = head.indexOf(name); if (c >= 0) sh.getRange(newRow, c + 1).setValue(val); };
+  set('Title', title);
+  set('Players', players);
+  set('GPU Strain', gpu);
+  set('Platforms', clip(game.platforms, 120));
+  set('Cross-Play', clip(game.crossplay, 60));
+  set('Notes', clip(game.notes, 300));
+  set('Pitch', clip(game.pitch, 300));
+  set('For Fans Of', clip(game.fans, 150));
+  const n = Math.round(Number(score));
+  if (score !== '' && score != null && n >= 0 && n <= 10) sh.getRange(newRow, who + 1).setValue(n);
 }
 
 function out_(obj) {
