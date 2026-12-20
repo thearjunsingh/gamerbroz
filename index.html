@@ -511,7 +511,9 @@ async function steamSearch(q){ const j = await apiGet({action:'search', term:q})
 async function steamDetails(id){ const j = await apiGet({action:'details', appid:id}); if (!('name' in j)) throw new Error('old-script'); return j; }
 const lookupErr = e => e.message==='demo' ? 'Steam search works on the live site.' :
   e.message==='old-script' ? "Steam search isn't switched on yet. Ask Arjun to update the script." :
-  /fetch|network/i.test(e.message) ? "Couldn't reach Steam. Fill it in by hand or try again." : e.message;
+  /permission|authoriz|UrlFetchApp/i.test(e.message) ? "Steam search needs one more approval in Apps Script. Ask Arjun to run doGet once in the editor." :
+  e instanceof TypeError ? "Couldn't reach the script. Check your connection and try again." :
+  'Steam lookup failed: ' + e.message;
 function pickerHTML(ph){
   return `<div class="sp"><input class="sp-in" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search"><div class="sp-res"></div></div>`;
 }
