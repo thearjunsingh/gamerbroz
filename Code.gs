@@ -248,6 +248,13 @@ function ensureCol_(sh, name) {
 
 /* ---------- Steam lookup (read-only, cached 6h) ---------- */
 
+// Run this once from the editor (function dropdown > authorizeSteam > Run)
+// to approve "Connect to an external service" for the Steam lookup.
+function authorizeSteam() {
+  const res = UrlFetchApp.fetch('https://store.steampowered.com/api/storesearch/?term=valheim&cc=US&l=en');
+  Logger.log('Steam reachable: ' + res.getResponseCode());
+}
+
 function fetchJson_(url) {
   const cache = CacheService.getScriptCache();
   const key = 'u:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, url));
