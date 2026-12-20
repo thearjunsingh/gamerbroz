@@ -19,7 +19,7 @@
  *         { action:'setArt', title:'Deep Rock Galactic', link:'https://store.steampowered.com/app/548430/' }
  *
  * Only writes: 0–10 scores in a person's own column, cells on Devices Owned,
- * new game rows (only for someone who has scored every existing game),
+ * new game rows (only for someone who has scored every existing game; records Added By),
  * and the Steam Link (artwork) cell of an existing game.
  * Rows are matched by Title / Name each time, so re-ordering the sheet is safe.
  */
@@ -87,6 +87,7 @@ function readAll_() {
       pitch: get(row, 'Pitch'),
       fans: get(row, 'For Fans Of'),
       steam: get(row, 'Steam Link'),
+      addedBy: get(row, 'Added By'),
       scores: scores
     });
   }
@@ -203,6 +204,7 @@ function addGame_(person, game, score) {
   set('Pitch', clip(game.pitch, 300));
   set('For Fans Of', clip(game.fans, 150));
   if (game.steam) { const c = ensureCol_(sh, 'Steam Link'); sh.getRange(newRow, c + 1).setValue(artLink_(game.steam)); }
+  sh.getRange(newRow, ensureCol_(sh, 'Added By') + 1).setValue(head[who]);   // who submitted it in the app
   const n = Math.round(Number(score));
   if (score !== '' && score != null && n >= 0 && n <= 10) sh.getRange(newRow, who + 1).setValue(n);
 }

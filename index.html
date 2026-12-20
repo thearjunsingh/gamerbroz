@@ -181,6 +181,7 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
 .linkbtn{background:none;border:none;color:var(--accent2);padding:0;font-size:13px}
 .ah{display:flex;justify-content:space-between;gap:8px}
 .artbox .sp{margin-top:6px}
+.addedby{margin:-2px 0 8px;font-size:12px;color:var(--accent);letter-spacing:.02em}
 /* devices */
 .dev{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dev label{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--muted);display:block}
@@ -480,6 +481,7 @@ function cardHTML(g, badge){
     ${hasArt(g) ? '' : artBox(g)}
     <div class="body">
       <h2 class="title">${esc(g.title)}</h2>
+      ${g.addedBy ? `<p class="addedby">Added by ${esc(fullName(g.addedBy))}</p>` : ''}
       ${i.tags ? `<div class="tags">${i.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
       ${i.pitch ? `<p class="pitch">${esc(i.pitch)}</p>`:''}
       ${i.fans ? `<div class="fans"><b>For fans of</b>${i.fans.map(esc).join(' · ')}</div>`:''}
@@ -657,7 +659,7 @@ let listSort = 'score';   // 'score' = my votes high→low, 'group' = sheet orde
 function listRow(g, i, rank){
   const s = g.scores[me];
   return `<button class="row" data-i="${i}">${rank?`<div class="rank">${rank}</div>`:''}<div class="thumb">${heroImg(g)}</div>
-    <div class="t"><b>${esc(g.title)}</b><small>Up to ${esc(g.players)} players${(info(g).fans||[]).length ? ' · Fans of '+esc(info(g).fans.slice(0,2).join(', ')) : ''}</small></div>
+    <div class="t"><b>${esc(g.title)}</b><small>Up to ${esc(g.players)} players${g.addedBy ? ' · added by '+esc(fullName(g.addedBy)) : (info(g).fans||[]).length ? ' · Fans of '+esc(info(g).fans.slice(0,2).join(', ')) : ''}</small></div>
     <div class="sc ${s!==undefined?'has':''}" style="${s!==undefined?`background:${scoreColor(s)}`:''}">${s!==undefined?s:'–'}</div></button>`;
 }
 function renderList(){
@@ -753,7 +755,7 @@ function wireAddGame(){
     const score = d.score === '' ? '' : +d.score;
     const btn = $('#addSubmit'); btn.disabled = true; btn.textContent = 'Adding…';
     if (DEMO_MODE){
-      const g = {...game, players:String(game.players), scores: score===''?{}:{[me]:score}};
+      const g = {...game, players:String(game.players), addedBy: me, scores: score===''?{}:{[me]:score}};
       let at = data.games.findIndex(x => +x.players > game.players); if (at < 0) at = data.games.length;
       data.games.splice(at, 0, g);
     } else {
