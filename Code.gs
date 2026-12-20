@@ -15,10 +15,12 @@
  * POST -> { action:'saveScores',  person:'Arj', scores:{ 'Valheim': 8, 'Dota 2': '' } }
  *         { action:'saveDevices', name:'Arjun', values:{ 'PS5':'y' } }
  *         { action:'addGame', person:'Arj', game:{ title, players, gpu, platforms,
- *           crossplay, notes, pitch, fans }, score: 8 }
+ *           crossplay, notes, pitch, fans, steam }, score: 8 }
+ *         { action:'setArt', title:'Deep Rock Galactic', link:'https://store.steampowered.com/app/548430/' }
  *
  * Only writes: 0–10 scores in a person's own column, cells on Devices Owned,
- * and new game rows (only for someone who has scored every existing game).
+ * new game rows (only for someone who has scored every existing game),
+ * and the Steam Link (artwork) cell of an existing game.
  * Rows are matched by Title / Name each time, so re-ordering the sheet is safe.
  */
 
@@ -37,6 +39,7 @@ function doPost(e) {
     if (req.action === 'saveScores') saveScores_(req.person, req.scores || {});
     else if (req.action === 'saveDevices') saveDevices_(req.name, req.values || {});
     else if (req.action === 'addGame') addGame_(req.person, req.game || {}, req.score);
+    else if (req.action === 'setArt') setArt_(req.title, req.link);
     else throw new Error('Unknown action');
     SpreadsheetApp.flush();
     return out_({ ok: true, data: readAll_() });
@@ -83,6 +86,7 @@ function readAll_() {
       notes: get(row, 'Notes'),
       pitch: get(row, 'Pitch'),
       fans: get(row, 'For Fans Of'),
+      steam: get(row, 'Steam Link'),
       scores: scores
     });
   }
@@ -198,8 +202,39 @@ function addGame_(person, game, score) {
   set('Notes', clip(game.notes, 300));
   set('Pitch', clip(game.pitch, 300));
   set('For Fans Of', clip(game.fans, 150));
+  if (game.steam) { const c = ensureCol_(sh, 'Steam Link'); sh.getRange(newRow, c + 1).setValue(artLink_(game.steam)); }
   const n = Math.round(Number(score));
   if (score !== '' && score != null && n >= 0 && n <= 10) sh.getRange(newRow, who + 1).setValue(n);
+}
+
+function setArt_(title, link) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(GAMES_SHEET);
+  const v = sh.getDataRange().getDisplayValues();
+  const tCol = v[0].map(function (s) { return String(s).trim(); }).indexOf('Title');
+  let r = -1;
+  for (let i = 1; i < v.length; i++) if (String(v[i][tCol]).trim() === String(title || '').trim()) { r = i + 1; break; }
+  if (r < 0) throw new Error('Game not found: ' + title);
+  const c = ensureCol_(sh, 'Steam Link');
+  sh.getRange(r, c + 1).setValue(artLink_(link));
+}
+
+// Accepts a Steam store link, a bare Steam app id, or an https image link.
+function artLink_(link) {
+  const s = String(link || '').trim();
+  const m = s.match(/store\.steampowered\.com\/app\/(\d+)/) || s.match(/^(\d+)$/);
+  if (m) return 'https://store.steampowered.com/app/' + m[1] + '/';
+  if (/^https:\/\/\S+\.(png|jpe?g|webp|gif)(\?\S*)?$/i.test(s) && s.length <= 300) return s;
+  throw new Error('Paste a Steam store link or an https image link');
+}
+
+// Returns the 0-based column of a header, adding it at the end if missing.
+function ensureCol_(sh, name) {
+  const lastCol = sh.getLastColumn();
+  const head = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(function (s) { return String(s).trim(); });
+  const i = head.indexOf(name);
+  if (i >= 0) return i;
+  sh.getRange(1, lastCol + 1).setValue(name);
+  return lastCol;
 }
 
 function out_(obj) {

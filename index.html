@@ -147,6 +147,21 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
 .addbox .err{color:var(--bad);font-size:13px;min-height:0}
 .addbox button.primary{background:var(--accent);color:#0e1116;border:none;border-radius:11px;padding:11px;font-weight:700}
 .addbox button.primary:disabled{opacity:.6}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--accent);color:#0e1116;font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.tab.on .badge{background:#0e1116;color:var(--accent)}
+.undo{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.undo b{color:var(--text)}
+.undo button{background:none;border:1px solid var(--line);border-radius:99px;padding:3px 12px;color:var(--accent2)}
+.backlink{background:none;border:none;color:var(--accent2);padding:0 0 10px;font-size:14px}
+.done h2{margin:6px 0 4px}
+.done .nav{max-width:420px;margin:12px auto 0}
+.grp a{color:var(--accent2);text-transform:none;letter-spacing:0;margin-left:6px}
+.artbox{margin:12px 18px 0;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;font-size:13px;color:var(--muted)}
+.artbox a{margin-left:6px}
+.artrow{display:flex;gap:6px;margin-top:8px}
+.artrow input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--text);font:inherit;font-size:16px;padding:7px 10px;outline:none}
+.artrow button{background:var(--accent);color:#0e1116;border:none;border-radius:9px;padding:0 14px;font-weight:700}
+.artbox .err{display:block;color:var(--bad);margin-top:4px}
 /* devices */
 .dev{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dev label{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--muted);display:block}
@@ -185,7 +200,7 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
     <h1 id="hello"></h1>
     <p class="sub" id="progressText"></p>
     <div class="tabs">
-      <button class="tab on" data-tab="rate">Rate</button>
+      <button class="tab on" data-tab="rate" id="voteTab">Vote</button>
       <button class="tab" data-tab="list">My votes</button>
       <button class="tab" data-tab="results">Group</button>
       <button class="tab" data-tab="devices">Devices</button>
@@ -194,6 +209,7 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
     <div id="tab-list" class="hidden"></div>
     <div id="tab-results" class="hidden"></div>
     <div id="tab-devices" class="hidden"></div>
+    <div id="tab-edit" class="hidden"></div>
   </section>
 </div>
 
@@ -374,9 +390,13 @@ const info = g => {
   const o = {...(GAME_INFO[g.title] || {})};
   if (g.pitch) o.pitch = g.pitch;
   if (g.fans) o.fans = String(g.fans).split(/\s*[,;]\s*/).filter(Boolean);
+  if (steamId(g.steam)) o.steam = +steamId(g.steam);
   return o;
 };
-const art = g => info(g).steam ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${info(g).steam}/header.jpg` : '';
+const steamId = s => { const m = String(s||'').match(/store\.steampowered\.com\/app\/(\d+)/) || String(s||'').match(/^(\d+)$/); return m ? m[1] : ''; };
+const isImg = s => /^https:\/\/\S+\.(png|jpe?g|webp|gif)(\?\S*)?$/i.test(String(s||''));
+const art = g => isImg(g.steam) ? g.steam : info(g).steam ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${info(g).steam}/header.jpg` : '';
+const hasArt = g => !!art(g);
 const storeLink = g => info(g).steam ? `https://store.steampowered.com/app/${info(g).steam}/` : (info(g).link || `https://www.google.com/search?q=${encodeURIComponent(g.title+' game')}`);
 const trailer = g => `https://www.youtube.com/results?search_query=${encodeURIComponent(g.title+' gameplay trailer')}`;
 function scoreColor(v){ const h = Math.round(v*12); return `hsl(${h} 75% 60%)`; } // 0 red → 10 green
@@ -401,42 +421,40 @@ function pick(p){
   const first = data.games.findIndex(g => g.scores[me] === undefined);
   idx = first < 0 ? 0 : first;
   $('#who').classList.add('hidden'); $('#main').classList.remove('hidden'); $('#backBtn').classList.remove('hidden');
-  setTab(myCount() === data.games.length ? 'list' : 'rate');
+  setTab('rate');
   window.scrollTo(0,0);
 }
 $('#backBtn').onclick = async () => { if (!DEMO_MODE && Object.keys(pending).length) await flush(); renderWho(); };
 
 /* ---------- TABS ---------- */
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+document.querySelectorAll('.tabs .tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 function setTab(t){
   tab = t;
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
-  ['rate','list','results','devices'].forEach(k => $('#tab-'+k).classList.toggle('hidden', k!==t));
+  const lit = t==='edit' ? editFrom : t;
+  document.querySelectorAll('.tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.tab===lit));
+  ['rate','list','results','devices','edit'].forEach(k => $('#tab-'+k).classList.toggle('hidden', k!==t));
   renderHeader();
-  ({rate:renderRate, list:renderList, results:renderResults, devices:renderDevices})[t]();
+  ({rate:renderRate, list:renderList, results:renderResults, devices:renderDevices, edit:renderEdit})[t]();
   if (t==='results' && !DEMO_MODE && !Object.keys(pending).length) load().then(renderResults).catch(()=>{});
 }
 function renderHeader(){
   const n = myCount(), N = data.games.length;
   $('#hello').textContent = `Hey ${fullName(me)}`;
-  $('#progressText').innerHTML = n===N ? `All ${N} games rated. Here's your ranking. Tap any game to change its score.` :
-    `${n} of ${N} rated <div class="bar" style="max-width:260px"><i style="width:${n/N*100}%"></i></div>`;
+  $('#progressText').innerHTML = n===N ? `All ${N} games voted. Tap any game in My votes to change your score.` :
+    `${N-n} left to vote · ${n} of ${N} done <div class="bar" style="max-width:260px"><i style="width:${n/N*100}%"></i></div>`;
+  $('#voteTab').innerHTML = n===N ? 'Vote ✓' : `Vote <span class="badge">${N-n}</span>`;
 }
 
-/* ---------- RATE ---------- */
-function heroImg(g, cls='hero'){
+/* ---------- CARD (shared by Vote and Edit) ---------- */
+function heroImg(g){
   const src = art(g);
-  return src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  return src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">` : '';
 }
-function renderRate(){
-  const N = data.games.length;
-  if (!N){ $('#tab-rate').innerHTML = '<p class="sub">No games in the sheet yet.</p>'; return; }
-  idx = Math.max(0, Math.min(idx, N-1));
-  const g = data.games[idx], i = info(g), mine = g.scores[me];
-  const others = data.people.filter(p => p!==me && g.scores[p]!==undefined);
-  $('#tab-rate').innerHTML = `
-  <article class="card">
-    <div class="hero"><div class="fallback">${esc(g.title)}</div>${heroImg(g)}<div class="count">${idx+1} / ${N}</div></div>
+function cardHTML(g, badge){
+  const i = info(g);
+  return `<article class="card">
+    <div class="hero"><div class="fallback">${esc(g.title)}</div>${heroImg(g)}${badge?`<div class="count">${badge}</div>`:''}</div>
+    ${hasArt(g) ? '' : artBox(g)}
     <div class="body">
       <h2 class="title">${esc(g.title)}</h2>
       ${i.tags ? `<div class="tags">${i.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:''}
@@ -447,44 +465,126 @@ function renderRate(){
         <div class="stat" title="${esc(data.legend||'')}"><div class="k">Deck strain</div><div class="v gpu-${esc(g.gpu)}">${esc(g.gpu||'?')}</div></div>
         <div class="stat"><div class="k">Cross-play</div><div class="v" style="font-size:13px">${esc(g.crossplay||'?')}</div></div>
       </div>
-      <p class="meta"><strong>Platforms:</strong> ${esc(g.platforms)}</p>
+      ${g.platforms ? `<p class="meta"><strong>Platforms:</strong> ${esc(g.platforms)}</p>`:''}
       ${g.notes ? `<p class="note">${esc(g.notes)}</p>`:''}
-      <div class="links"><a href="${storeLink(g)}" target="_blank" rel="noopener">${i.steam?'Steam page':'Website'} ↗</a><a href="${trailer(g)}" target="_blank" rel="noopener">Watch trailer ↗</a></div>
+      <div class="links"><a href="${esc(storeLink(g))}" target="_blank" rel="noopener">${i.steam?'Steam page':'Look it up'} ↗</a><a href="${trailer(g)}" target="_blank" rel="noopener">Watch trailer ↗</a></div>
     </div>
-  </article>
-  <div class="scorebox">
-    <div class="scorehead"><b>Your score</b><span>${mine===undefined?'Not rated yet':'Tap again to clear'}</span></div>
-    <div class="pad">${Array.from({length:11},(_,v)=>`<button data-v="${v}" class="${mine===v?'sel':''}" style="${mine===v?`background:${scoreColor(v)}`:''}">${v}</button>`).join('')}</div>
-    <div class="scale"><span>0 = hard pass</span><span>10 = let's play tonight</span></div>
-    <div class="nav">
-      <button id="prev" ${idx===0?'disabled style="opacity:.4"':''}>← Prev</button>
-      <button id="next" class="primary">${idx===N-1?'Done':'Next →'}</button>
-    </div>
-    ${others.length ? `<div class="others">Others so far: ${others.map(p=>`<span class="chip">${esc(fullName(p))} ${g.scores[p]}</span>`).join('')}</div>`:''}
-  </div>`;
-  document.querySelectorAll('.pad button').forEach(b => b.onclick = () => {
-    const v = +b.dataset.v;
-    if (g.scores[me] === v){ setScore(g, ''); renderRate(); renderHeader(); return; }
-    setScore(g, v); renderRate(); renderHeader();
-    setTimeout(() => { if (tab==='rate' && data.games[idx]===g) go(+1); }, 380);
-  });
-  $('#prev').onclick = () => go(-1);
-  $('#next').onclick = () => go(+1);
+  </article>`;
 }
-function go(d){
-  const N = data.games.length;
-  if (d>0 && idx===N-1){
-    const nextUnrated = data.games.findIndex(g => g.scores[me]===undefined);
-    if (nextUnrated>=0){ idx = nextUnrated; renderRate(); scrollTo(0,0); return; }
-    setTab('results'); return;
+function padHTML(g){
+  const mine = g.scores[me];
+  return `<div class="pad">${Array.from({length:11},(_,v)=>`<button data-v="${v}" class="${mine===v?'sel':''}" style="${mine===v?`background:${scoreColor(v)}`:''}">${v}</button>`).join('')}</div>
+    <div class="scale"><span>0 = hard pass</span><span>10 = let's play tonight</span></div>`;
+}
+function othersHTML(g){
+  const o = data.people.filter(p => p!==me && g.scores[p]!==undefined);
+  return o.length ? `<div class="others">Others: ${o.map(p=>`<span class="chip">${esc(fullName(p))} ${g.scores[p]}</span>`).join('')}</div>` : '';
+}
+
+/* ---------- ARTWORK for games without it ---------- */
+function artBox(g){
+  return `<div class="artbox" data-title="${esc(g.title)}">
+    <span>No artwork yet.</span>
+    <a href="https://store.steampowered.com/search/?term=${encodeURIComponent(g.title)}" target="_blank" rel="noopener">Find it on Steam ↗</a>
+    <div class="artrow"><input placeholder="Paste the Steam page link (or an image link)" inputmode="url" autocomplete="off"><button>Add</button></div>
+    <small class="err"></small></div>`;
+}
+function wireArt(rerender){
+  document.querySelectorAll('.artbox').forEach(box => {
+    const inp = box.querySelector('input'), btn = box.querySelector('button'), msg = box.querySelector('.err');
+    btn.onclick = async () => {
+      const link = inp.value.trim(), g = data.games.find(x => x.title === box.dataset.title);
+      if (!steamId(link) && !isImg(link)){ msg.textContent = 'Paste a link like store.steampowered.com/app/12345/… or an https image link.'; return; }
+      const val = steamId(link) ? `https://store.steampowered.com/app/${steamId(link)}/` : link;
+      btn.disabled = true; btn.textContent = '…';
+      if (!DEMO_MODE){
+        try{
+          const r = await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+            body:JSON.stringify({action:'setArt', title:g.title, link:val})});
+          const j = await r.json(); if (!j.ok) throw new Error(j.error);
+          mergeServer(j.data); status('Saved ✓','ok');
+        }catch(e){
+          btn.disabled=false; btn.textContent='Add';
+          msg.textContent = /unknown action/i.test(e.message) ? "Adding art isn't switched on yet. Ask Arjun to update the script." : (e.message||"Couldn't save.");
+          return;
+        }
+      } else g.steam = val;
+      rerender();
+    };
+  });
+}
+
+/* ---------- VOTE: only games you haven't scored ---------- */
+let lastVote = null;   // {title, score} for undo
+const queue = () => data.games.map((g,i)=>i).filter(i => data.games[i].scores[me]===undefined);
+function nextInQueue(after){
+  const q = queue(); if (!q.length) return -1;
+  return q.find(i => i > after) ?? q[0];
+}
+function renderRate(){
+  const q = queue(), N = data.games.length;
+  const undo = lastVote ? `<div class="undo">Gave <b>${esc(lastVote.title)}</b> a ${lastVote.score} <button id="undo">Undo</button></div>` : '';
+  if (!q.length){
+    $('#tab-rate').innerHTML = undo + `<div class="done"><div class="big">🎮</div><h2>You've voted on all ${N} games</h2>
+      <p class="sub">Change any score from My votes, or add a game the group should try.</p>
+      <div class="nav"><button id="goMine">My votes</button><button id="goGroup">Group results</button></div>
+      <div class="nav"><button class="primary" id="goAdd">＋ Suggest a game</button></div></div>`;
+    $('#goMine').onclick = () => setTab('list');
+    $('#goGroup').onclick = () => setTab('results');
+    $('#goAdd').onclick = () => { addOpen = true; setTab('list'); };
+    wireUndo(); return;
   }
-  idx = Math.max(0, Math.min(N-1, idx+d)); renderRate();
-  $('#tab-rate').scrollIntoView({block:'start', behavior:'smooth'});
+  if (!q.includes(idx)) idx = nextInQueue(idx);
+  const g = data.games[idx];
+  $('#tab-rate').innerHTML = undo + cardHTML(g, `${q.length} left`) + `
+  <div class="scorebox">
+    <div class="scorehead"><b>Your score</b><span>Tap a number to vote</span></div>
+    ${padHTML(g)}
+    ${q.length>1 ? `<div class="nav"><button id="skip">Skip for now →</button></div>` : ''}
+    ${othersHTML(g)}
+  </div>`;
+  document.querySelectorAll('#tab-rate .pad button').forEach(b => b.onclick = () => {
+    const v = +b.dataset.v;
+    setScore(g, v); lastVote = {title:g.title, score:v};
+    b.classList.add('sel'); b.style.background = scoreColor(v);
+    setTimeout(() => { if (tab==='rate'){ idx = nextInQueue(idx); renderRate(); renderHeader(); scrollTo({top:0,behavior:'smooth'}); } }, 300);
+  });
+  const sk = $('#skip'); if (sk) sk.onclick = () => { idx = nextInQueue(idx); renderRate(); scrollTo({top:0,behavior:'smooth'}); };
+  wireUndo(); wireArt(renderRate);
+}
+function wireUndo(){
+  const u = $('#undo'); if (!u) return;
+  u.onclick = () => {
+    const i = data.games.findIndex(g => g.title === lastVote.title);
+    if (i >= 0){ setScore(data.games[i], ''); idx = i; }
+    lastVote = null; renderRate(); renderHeader();
+  };
+}
+
+/* ---------- EDIT: change a vote you already made ---------- */
+let editIdx = 0, editFrom = 'list';
+function openEdit(i, from){ editIdx = i; editFrom = from || 'list'; lastVote = null; setTab('edit'); scrollTo(0,0); }
+function renderEdit(){
+  const g = data.games[editIdx]; if (!g){ setTab(editFrom); return; }
+  const mine = g.scores[me], back = editFrom==='results' ? 'Group' : 'My votes';
+  $('#tab-edit').innerHTML = `<button class="backlink" id="editBack">← Back to ${back}</button>` + cardHTML(g, mine===undefined ? 'Not voted' : `Your vote: ${mine}`) + `
+  <div class="scorebox">
+    <div class="scorehead"><b>${mine===undefined ? 'Your score' : 'Change your score'}</b><span id="editSaved">${mine===undefined?'':'Saved'}</span></div>
+    ${padHTML(g)}
+    <div class="nav">${mine!==undefined ? `<button id="editClear">Clear my vote</button>` : ''}<button class="primary" id="editDone">Done</button></div>
+    ${othersHTML(g)}
+  </div>`;
+  document.querySelectorAll('#tab-edit .pad button').forEach(b => b.onclick = () => {
+    setScore(g, +b.dataset.v); renderEdit(); renderHeader(); $('#editSaved').textContent = 'Saved ✓';
+  });
+  const c = $('#editClear'); if (c) c.onclick = () => { setScore(g, ''); renderHeader(); setTab(editFrom); };
+  $('#editBack').onclick = $('#editDone').onclick = () => setTab(editFrom);
+  wireArt(renderEdit);
 }
 document.addEventListener('keydown', e => {
-  if (tab!=='rate' || !me || e.target.tagName==='INPUT') return;
-  if (e.key==='ArrowRight') go(+1); else if (e.key==='ArrowLeft') go(-1);
-  else if (/^[0-9]$/.test(e.key)){ const b = document.querySelector(`.pad button[data-v="${e.key}"]`); b && b.click(); }
+  if (!me || !['rate','edit'].includes(tab) || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (/^[0-9]$/.test(e.key)){ const b = document.querySelector(`#tab-${tab} .pad button[data-v="${e.key}"]`); b && b.click(); }
+  else if (e.key==='ArrowRight' && tab==='rate'){ const sk=$('#skip'); sk && sk.click(); }
 });
 
 /* ---------- LIST ---------- */
@@ -511,7 +611,7 @@ function renderList(){
       rated.forEach((x,k)=>{ if (x.g.scores[me]!==prev){ rank = k+1; prev = x.g.scores[me]; } html += listRow(x.g, x.i, rank); });
     } else html += `<p class="sub">You haven't rated anything yet. Head to <b>Rate</b> to start.</p>`;
     if (unrated.length){
-      html += `<div class="grp">Not rated yet · ${unrated.length}</div>`;
+      html += `<div class="grp">Not voted yet · ${unrated.length} <a href="#" id="toVote">vote now →</a></div>`;
       unrated.forEach(x=> html += listRow(x.g, x.i));
     }
   } else {
@@ -523,7 +623,8 @@ function renderList(){
   $('#tab-list').innerHTML = addGamePanel() + sortBtns + html;
   wireAddGame();
   document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { listSort = b.dataset.sort; renderList(); });
-  document.querySelectorAll('.row').forEach(b => b.onclick = () => { idx = +b.dataset.i; setTab('rate'); scrollTo(0,0); });
+  const tv = $('#toVote'); if (tv) tv.onclick = e => { e.preventDefault(); setTab('rate'); };
+  document.querySelectorAll('#tab-list .row').forEach(b => b.onclick = () => openEdit(+b.dataset.i, 'list'));
 }
 
 /* ---------- ADD A GAME ---------- */
@@ -543,6 +644,7 @@ function addGamePanel(){
     <label class="full">Pitch <span class="dim">(one line: why play it?)</span><input name="pitch" maxlength="300" placeholder="Dwarves mine a cave planet and fight bugs together"></label>
     <label class="full">For fans of <span class="dim">(comma-separated)</span><input name="fans" maxlength="150" placeholder="Helldivers 2, Left 4 Dead 2"></label>
     <label class="full">Notes<input name="notes" maxlength="300" placeholder="Steam Deck Verified, mods, player cap…"></label>
+    <label class="full">Steam page link <span class="dim">(for artwork)</span> <a href="#" id="steamFind" class="dim">find it ↗</a><input name="steam" maxlength="300" inputmode="url" placeholder="https://store.steampowered.com/app/…"></label>
     <div class="full err" id="addErr"></div>
     <button class="full primary" type="submit" id="addSubmit">Add to the sheet</button>
   </form>`;
@@ -551,11 +653,14 @@ function wireAddGame(){
   const o = $('#addOpen'); if (o) o.onclick = () => { addOpen = true; addMsg = ''; renderList(); $('#addForm [name=title]').focus(); };
   const c = $('#addClose'); if (c) c.onclick = () => { addOpen = false; renderList(); };
   const f = $('#addForm'); if (!f) return;
+  $('#steamFind').onclick = e => { e.preventDefault(); window.open('https://store.steampowered.com/search/?term='+encodeURIComponent(f.title.value.trim()), '_blank'); };
   f.onsubmit = async e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(f));
     const game = { title:d.title.trim(), players:+d.players, gpu:d.gpu, platforms:d.platforms.trim(), crossplay:d.crossplay.trim(),
-                   notes:d.notes.trim(), pitch:d.pitch.trim(), fans:d.fans.trim() };
+                   notes:d.notes.trim(), pitch:d.pitch.trim(), fans:d.fans.trim(), steam:(d.steam||'').trim() };
+    if (game.steam && !steamId(game.steam) && !isImg(game.steam)) return err("That doesn't look like a Steam page link. Leave it blank if you're not sure.");
+    if (steamId(game.steam)) game.steam = `https://store.steampowered.com/app/${steamId(game.steam)}/`;
     const err = m => { $('#addErr').textContent = m; };
     if (!game.title) return err('Give it a title.');
     if (!(game.players >= 1 && game.players <= 100)) return err('Max players should be 1–100.');
@@ -686,7 +791,7 @@ function renderResults(){
   document.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{grpSort=b.dataset.gs; renderResults();});
   document.querySelectorAll('[data-sz]').forEach(b=>b.onclick=()=>{grpSize=Math.max(1,Math.min(32,grpSize+ +b.dataset.sz)); renderResults();});
   document.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{ if(b.dataset.tg==='deck') grpDeck=!grpDeck; else grpCross=!grpCross; renderResults();});
-  document.querySelectorAll('#tab-results .row').forEach(b=>b.onclick=()=>{ idx=+b.dataset.i; setTab('rate'); scrollTo(0,0); });
+  document.querySelectorAll('#tab-results .row').forEach(b=>b.onclick=()=>openEdit(+b.dataset.i,'results'));
 }
 
 /* ---------- DEVICES ---------- */
