@@ -239,6 +239,10 @@ h1{font-size:28px;line-height:1.15;margin:12px 0 4px}
    ================================================================= */
 const API_URL = 'https://script.google.com/macros/s/AKfycbxNwiSm0GIWo09I1L7fTQdCl_kQ2cbG5t-ikZXSoWvzdisRj67DgEpbq_ZtBs-EcOmLCA/exec';
 
+/* Steam lookup web-app URL (separate Apps Script project, see SteamLookup.gs).
+   Leave blank to hide Steam search; adding games still works by hand. */
+const STEAM_API = '';
+
 /* Sheet column → display name (columns not listed show as-is) */
 const NAMES = { Alx:'Alex', Arj:'Arjun', Hol:'Holaday', Nic:'Nic', Kny:'Kenny', Reb:'Roebken' };
 
@@ -500,9 +504,10 @@ function othersHTML(g){
 }
 
 /* ---------- STEAM LOOKUP (via the Apps Script) ---------- */
+const steamApi = new URLSearchParams(location.search).get('steam') || STEAM_API;
 async function apiGet(params){
-  if (DEMO_MODE) throw new Error('demo');
-  const r = await fetch(api + (api.includes('?')?'&':'?') + new URLSearchParams(params));
+  if (!steamApi) throw new Error(DEMO_MODE ? 'demo' : 'no-steam');
+  const r = await fetch(steamApi + (steamApi.includes('?')?'&':'?') + new URLSearchParams(params));
   const j = await r.json();
   if (j.ok === false) throw new Error(j.error);
   return j;
@@ -510,7 +515,7 @@ async function apiGet(params){
 async function steamSearch(q){ const j = await apiGet({action:'search', term:q}); if (!('items' in j)) throw new Error('old-script'); return j.items; }
 async function steamDetails(id){ const j = await apiGet({action:'details', appid:id}); if (!('name' in j)) throw new Error('old-script'); return j; }
 const lookupErr = e => e.message==='demo' ? 'Steam search works on the live site.' :
-  e.message==='old-script' ? "Steam search isn't switched on yet. Ask Arjun to update the script." :
+  e.message==='no-steam' || e.message==='old-script' ? "Steam search isn't set up yet. Type the details below." :
   /permission|authoriz|UrlFetchApp/i.test(e.message) ? "Steam search needs one more approval in Apps Script. Ask Arjun to run doGet once in the editor." :
   e instanceof TypeError ? "Couldn't reach the script. Check your connection and try again." :
   'Steam lookup failed: ' + e.message;
